@@ -30,9 +30,10 @@ window.APP_CONFIG = {
   RUTINA: {
     DESPLAZAMIENTO_MIN: 45,     // minutos de casa al trabajo
     SUENO_HORAS: 7.5,           // sueño objetivo por noche
-    SUENO_MINIMO_HORAS: 7,      // avisa si alguna noche queda por debajo
+    SUENO_MINIMO_HORAS: 7.5,    // nunca menos de esto
     ENTRENOS_SEMANA: 3,         // entrenos de 3 h por semana (días elegidos solos)
     ENTRENO_TRAS_MANANA: "16:30", // hora del entreno los días de turno de mañana
+    MARGEN_TRAS_ENTRENO_MIN: 60, // tiempo libre tras el entreno (volver y aparcar) antes de lo siguiente
     DIA_DESCANSO: true,         // un día a la semana sin formación
   },
 };

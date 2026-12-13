@@ -127,15 +127,16 @@ Organiza las próximas **8 semanas** (renovables: pulsa **Rutina** cuando quiera
 
 | Día | Despertar | Entreno (3 h) | Formación | Lectura | Sueño |
 |---|---|---|---|---|---|
-| ☀️ Mañana (07–15) | 05:15 | 16:30–19:30 | 16:45–19:45 · si entrenas, 20:00–21:00 | antes de dormir | desde 21:45 |
-| 🌇 Tarde (15–23) | 08:00 (07:30 si entrenas) | 09:45–12:45 | 09:00–12:30 · si entrenas, 08:00–09:30 | 23:50 | 00:15 |
+| ☀️ Mañana (07–15) | 05:15 | 16:30–19:30 | 16:45–19:45 · si entrenas, 20:30–21:15 | antes de dormir | desde 21:45 |
+| 🌇 Tarde (15–23) | 08:00 (07:45 si entrenas) | 09:45–12:45 | 09:00–12:30 · si entrenas, 08:00–09:30 | 23:50 | 00:15 |
 | 🌙 Primera noche | 08:30, sin despertador | — | 10:00–13:00 | 20:30 | siesta 15:30–17:30 |
-| 🌙 Noches seguidas | 15:15 | — | 16:00–18:30 | 20:00 | 08:15–15:15 |
+| 🌙 Noches seguidas | 15:45 | — | 16:15–18:45 | 20:00 | 08:15–15:45 |
 | Libre tras noches | 13:15 | — | 16:00–18:30 | antes de dormir | 08:15–13:15 y desde 22:30 · ☀️ paseo 14:00–15:00 |
 | Libre | 08:00 (07:00 y 06:15 antes de mañanas) | 10:00–13:00 | 09:00–13:00 · si entrenas, 16:00–19:30 | antes de dormir | desde 23:30 (antes si madrugas) |
 
 - La **meditación** (15 min) va siempre justo al despertar.
-- **Sueño**: 7,5 h de objetivo y nunca menos de 7 h por la noche. Antes de un bloque de mañanas te levantas un poco antes cada día, para que el cambio no sea brusco.
+- **Sueño**: nunca menos de 7,5 h (salvo el sueño corto de recuperación tras las noches, que se completa con 9,5 h esa misma noche).
+- **Tras el entreno**: 1 h libre antes de lo siguiente, para volver a casa y aparcar. Antes de un bloque de mañanas te levantas un poco antes cada día, para que el cambio no sea brusco.
 - **Entrenos**: 3 por semana, elegidos solos. Primero días libres, luego tardes de turno de mañana y luego mañanas de turno de tarde. Nunca en días de noche ni en el día de recuperación. Las semanas de noches solo dejan sitio para 2.
 - **🌿 Día de descanso**: uno por semana sin formación, a ser posible domingo o sábado.
 - **Respeta tus cambios**: si mueves o cambias a mano un bloque de la rutina, al volver a pulsar **Rutina** se queda como lo dejaste.

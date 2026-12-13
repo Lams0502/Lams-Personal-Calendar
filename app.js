@@ -1488,9 +1488,9 @@
     const c = cfg.commute;
     switch (day.kind) {
       case 'M': return hm(7) - c - 60;                      // 05:15 con 45 min de trayecto
-      case 'T': return train ? hm(7, 30) : hm(8);
+      case 'T': return train ? hm(23) + c + 30 + cfg.sleepTarget - 1440 : hm(8); // 07:45: 7,5 h tras acostarte a las 00:15
       case 'N1': return hm(8, 30);                          // sin despertador antes de la primera noche
-      case 'Nc': return hm(7) + c + 30 + cfg.sleepMin;      // 08:15 → 15:15
+      case 'Nc': return hm(7) + c + 30 + cfg.sleepTarget;   // 08:15 → 15:45 (7,5 h)
       case 'P': return hm(7) + c + 30 + 300;                // 08:15 → 13:15 (sueño corto de recuperación)
       default: {                                            // L: adelanto gradual antes de un bloque de mañanas
         let w = hm(8);
@@ -1523,8 +1523,9 @@
         if (train) {
           const t0 = Math.max(home + 30, cfg.trainAfterMorning); // 16:30, cerca de casa
           add('train', t0, t0 + 180);
-          study(t0 + 210, t0 + 270);                          // 20:00–21:00
-          lastEnd = t0 + 270;
+          const after = t0 + 180 + cfg.afterGym;              // 1 h para volver y aparcar → 20:30
+          study(after, after + 45);                           // 20:30–21:15
+          lastEnd = after + 45;
         } else {
           study(home + 60, home + 240);                       // 16:45–19:45
           lastEnd = home + 240;
@@ -1534,7 +1535,7 @@
       }
       case 'T': {
         add('meditate', wake, wake + 15);
-        if (train) { study(hm(8), hm(9, 30)); add('train', hm(9, 45), hm(12, 45)); }
+        if (train) { study(wake + 15, hm(9, 30)); add('train', hm(9, 45), hm(12, 45)); } // sales a trabajar a las 14:15
         else study(hm(9), hm(12, 30));
         lastEnd = hm(23) + c;                                 // en casa a las 23:45
         defaultBed = lastEnd + 30;
@@ -1542,7 +1543,7 @@
       }
       case 'L': {
         add('meditate', wake, wake + 15);
-        if (train) { add('train', hm(10), hm(13)); study(hm(16), hm(19, 30)); lastEnd = rest ? hm(13) : hm(19, 30); }
+        if (train) { add('train', hm(10), hm(13)); study(Math.max(hm(16), hm(13) + cfg.afterGym), hm(19, 30)); lastEnd = rest ? hm(13) : hm(19, 30); }
         else { study(Math.max(hm(9), wake + 60), hm(13)); lastEnd = rest ? wake + 15 : hm(13); }
         defaultBed = hm(23, 30);
         break;
@@ -1558,7 +1559,7 @@
         const sleepStart = hm(7) + c + 30;                    // 08:15
         add('sleep', sleepStart, wake);
         add('meditate', wake, wake + 15);
-        study(hm(16), hm(18, 30));
+        study(wake + 30, wake + 180);                         // 16:15–18:45
         add('read', hm(20), hm(20, 30));
         break;
       }
@@ -1586,7 +1587,7 @@
       const readEnd = bed - 5;
       add('read', readEnd - readLen, readEnd);
       const wakeNext = nextWake != null ? 1440 + nextWake : bed + cfg.sleepTarget;
-      if (wakeNext - bed < cfg.sleepMin) warning = `${fmtHuman(day.date)}: solo ${fmtHours(wakeNext - bed)} de sueño por el cambio de turno`;
+      if (wakeNext - bed < cfg.sleepTarget) warning = `${fmtHuman(day.date)}: solo ${fmtHours(wakeNext - bed)} de sueño por el cambio de turno`;
       add('sleep', bed, wakeNext);
     }
     return { blocks: b, warning };
@@ -1652,6 +1653,7 @@
       perWeek: Number(R.ENTRENOS_SEMANA ?? 3),
       restDay: R.DIA_DESCANSO !== false,
       trainAfterMorning: parseHM(R.ENTRENO_TRAS_MANANA, hm(16, 30)),
+      afterGym: Number(R.MARGEN_TRAS_ENTRENO_MIN ?? 60),
     };
     const tz = CFG.TURNOS?.ZONA_HORARIA || 'Europe/Madrid';
     const now = new Date();
