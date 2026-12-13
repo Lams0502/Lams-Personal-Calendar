@@ -1143,7 +1143,11 @@
     }
     for (const [date, code] of [...seen.entries()].sort()) shifts.push({ date, code });
     const dates = shifts.map((s) => s.date);
-    return { shifts, unknown: [...unknown], undated: 0, firstDate: dates[0] || null, lastDate: dates[dates.length - 1] || null };
+    // «hasta 2027-01-31»: los días sin turno hasta esa fecha son libres
+    const until = /hasta\s+(\d{4}-\d{2}-\d{2})/i.exec(text)?.[1] || null;
+    let lastDate = dates[dates.length - 1] || null;
+    if (until && (!lastDate || until > lastDate)) lastDate = until;
+    return { shifts, unknown: [...unknown], undated: 0, firstDate: dates[0] || null, lastDate };
   }
 
   const horizonDays = () => Math.max(7, Number(CFG.TURNOS?.DIAS_A_FUTURO ?? 56));
@@ -1358,6 +1362,7 @@
       try {
         await tokenReady;
         const { total, failed } = await applyShiftPlan(plan);
+        if (!failed) try { localStorage.setItem('mical.turnosHasta', plan.toDate); } catch { /* opcional */ }
         els.shiftsDialog.close();
         toast(failed
           ? `Turnos sincronizados, pero ${failed} cambio(s) fallaron. Pulsa «Turnos» otra vez para completarlo.`
@@ -1655,8 +1660,10 @@
     const parsed = await shiftsFromCalendar(fmtDate(addDays(now, -1)), fmtDate(addDays(now, horizonDays() + 2)));
     if (!parsed.shifts.length) throw new Error('No hay turnos en tu calendario de hoy en adelante. Pulsa antes «Turnos» para importarlos.');
     // La rutina llega hasta donde llegan tus turnos (un libre sin turnos detrás no se puede planificar bien).
-    const shortBy = parsed.lastDate < to ? parsed.lastDate : null;
-    if (shortBy) to = parsed.lastDate;
+    let covered = parsed.lastDate;
+    try { const h = localStorage.getItem('mical.turnosHasta'); if (h && h > covered) covered = h; } catch { /* opcional */ }
+    const shortBy = covered < to ? covered : null;
+    if (shortBy) to = covered;
 
     const days = dayKinds(parsed.shifts, from, to);
     const trainDays = pickTrainingDays(days, cfg.perWeek);
