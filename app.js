@@ -527,7 +527,7 @@
     const isRoutine = !!routineKind(g);
     els.shiftNote.hidden = g?.extendedProperties?.private?.turnosSync !== '1' && !isRoutine;
     els.shiftNote.textContent = isRoutine
-      ? 'Bloque de tu rutina. Si lo cambias a mano, la próxima vez que pulses «Rutina» puede recolocarse.'
+      ? 'Bloque de tu rutina. Si lo mueves o lo cambias a mano, la app respetará tu cambio la próxima vez que pulses «Rutina».'
       : 'Turno sincronizado desde el cuadrante. Si lo cambias a mano, la próxima sincronización puede sobrescribirlo.';
     els.repeatField.hidden = isInstance || isSeriesMaster;
     els.seriesField.hidden = !isInstance || !editable;
@@ -803,7 +803,7 @@
         try {
           const items = await listEvents(info.start, info.end);
           const monthView = calendar?.view?.type === 'dayGridMonth';
-          const minor = new Set(['sleep', 'nap', 'meditate', 'read']);
+          const minor = new Set(['sleep', 'nap', 'meditate', 'read', 'walk']);
           success(items.filter((g) => !(monthView && minor.has(routineKind(g)))).map(toFcEvent));
           setSync('ok');
           updateNextShift();
@@ -864,7 +864,7 @@
     const shift = shiftOf(g);
     if (shift) return { morning: '#f59e0b', evening: '#f97316', night: '#6366f1' }[shift.kind];
     const rk = routineKind(g);
-    if (rk) return { sleep: '#a78bfa', nap: '#a78bfa', train: '#ef4444', study: '#10b981', meditate: '#14b8a6', read: '#ec4899' }[rk];
+    if (rk) return { sleep: '#a78bfa', nap: '#a78bfa', train: '#ef4444', study: '#10b981', meditate: '#14b8a6', read: '#ec4899', walk: '#f59e0b', rest: '#84cc16' }[rk];
     return (g.colorId && GOOGLE_COLORS[g.colorId]?.bg) || calendarColor;
   }
 
@@ -914,7 +914,7 @@
       <div class="pop-body">
         <div class="pop-row"><span class="pop-ico">🕒</span><div>${fmtRange(ev)}</div></div>
         ${shift ? `<div class="pop-row"><span class="pop-ico">🏭</span><div>Turno <strong>${esc(g.extendedProperties.private.turnoCode)}</strong> · sincronizado del cuadrante</div></div>` : ''}
-        ${routineKind(g) ? '<div class="pop-row"><span class="pop-ico">🧩</span><div>Bloque de tu rutina · se recoloca al pulsar «Rutina»</div></div>' : ''}
+        ${routineKind(g) ? '<div class="pop-row"><span class="pop-ico">🧩</span><div>Bloque de tu rutina · si lo cambias a mano, se respeta</div></div>' : ''}
         ${g.location && !shift ? `<div class="pop-row"><span class="pop-ico">📍</span><div>${esc(g.location)}</div></div>` : ''}
         ${g.hangoutLink ? `
           <div class="pop-row pop-meet">
@@ -1078,7 +1078,7 @@
   });
 
   // ── Sincronización de turnos de trabajo ────────────────────
-  //  Lee la planificación (CSV publicado), coge SOLO la fila del operador
+  //  Lee el .ics que descargas del cuadrante (o texto pegado) con SOLO los turnos del operador
   //  configurado y la refleja en el calendario: crea los turnos nuevos,
   //  corrige los cambiados y borra los que ya no están en el cuadrante.
   //  Cada turno lleva una marca privada (turnosSync) para no tocar nunca
@@ -1091,60 +1091,81 @@
     NA: { label: 'Noche', place: 'Arteixo', start: '23:00', end: '07:00', colorId: '9', kind: 'night', icon: '🌙' },
     NL: { label: 'Noche', place: 'Laracha', start: '23:00', end: '07:00', colorId: '9', kind: 'night', icon: '🌙' },
   };
-  const MONTHS_ES = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
   const SHIFT_TAG = 'turnosSync';
   const normName = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
   const fmtHuman = (iso) => parseDate(iso).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' });
   let shiftPlan = null;
 
-  /** Formato del CSV: fila 1 = año + meses, fila 2 = días de la semana,
-   *  fila 3 = número de día, resto = una fila por operador con códigos. */
-  function parseShiftsCsv(text, operator) {
-    const rows = text.replace(/^﻿/, '').split(/\r?\n/).map((l) => l.split(';'));
-    if (rows.length < 4) throw new Error('El archivo de turnos no tiene el formato esperado.');
-    const monthRow = rows[0];
-    const dayRow = rows[2];
-    let year = parseInt(monthRow[0], 10) || new Date().getFullYear();
-    let month = -1;
-    const colDate = {};
-    for (let c = 1; c < monthRow.length; c++) {
-      const mi = MONTHS_ES.indexOf((monthRow[c] || '').trim().toUpperCase());
-      if (mi >= 0) {
-        if (month >= 0 && mi < month) year++; // diciembre → enero
-        month = mi;
-      }
-      const day = parseInt(dayRow[c], 10);
-      if (month >= 0 && day >= 1 && day <= 31) colDate[c] = `${year}-${pad(month + 1)}-${pad(day)}`;
-    }
-
-    const row = rows.find((r) => normName(r[0]) === normName(operator));
-    if (!row) throw new Error(`No encuentro al operador «${operator}» en la planificación.`);
-
-    const shifts = [];
+  /** Archivo .ics que descarga el cuadrante («Descargar .ics» con tu operador
+   *  elegido). Cada evento: DTSTART:AAAAMMDDTHH0000 y SUMMARY:«ML · Mañana». */
+  function parseShiftsIcs(text) {
+    const lines = text.replace(/\r?\n[ \t]/g, '').split(/\r?\n/);
+    const seen = new Map();
     const unknown = new Set();
-    let undated = 0;
-    for (let c = 1; c < row.length; c++) {
-      const code = (row[c] || '').trim().toUpperCase();
-      if (!code) continue;
-      if (!colDate[c]) { undated++; continue; }
-      if (!SHIFT_TYPES[code]) { unknown.add(code); continue; }
-      shifts.push({ date: colDate[c], code });
+    let cur = null;
+    for (const line of lines) {
+      if (line === 'BEGIN:VEVENT') cur = {};
+      else if (line === 'END:VEVENT') {
+        if (cur?.date && cur.code) {
+          if (SHIFT_TYPES[cur.code]) seen.set(cur.date, cur.code); else unknown.add(cur.code);
+        }
+        cur = null;
+      } else if (cur) {
+        const m = /^DTSTART[^:]*:(\d{4})(\d{2})(\d{2})/.exec(line);
+        if (m) cur.date = `${m[1]}-${m[2]}-${m[3]}`;
+        const sm = /^SUMMARY[^:]*:\s*([A-Za-z]{2})\b/.exec(line);
+        if (sm) cur.code = sm[1].toUpperCase();
+      }
     }
-    const lastDate = Object.values(colDate).sort().pop() || null;
-    return { shifts, unknown: [...unknown], undated, lastDate };
+    const shifts = [...seen.entries()].sort().map(([date, code]) => ({ date, code }));
+    return { shifts, unknown: [...unknown], undated: 0, firstDate: shifts[0]?.date || null, lastDate: shifts[shifts.length - 1]?.date || null };
   }
 
-  async function fetchShiftsCsv() {
-    const T = CFG.TURNOS;
-    try {
-      const url = T.CSV_URL + (T.CSV_URL.includes('?') ? '&' : '?') + 't=' + Date.now();
-      const res = await fetch(url, { cache: 'no-store' });
-      if (!res.ok) throw new Error();
-      return parseShiftsCsv(await res.text(), T.OPERADOR);
-    } catch (err) {
-      if (err.message && err.message.startsWith('No encuentro')) throw err;
-      throw new Error('No he podido leer la planificación de turnos. Comprueba la dirección en config.js o tu conexión.');
+  const parseShiftsInput = (text) => (/BEGIN:VCALENDAR/i.test(text) ? parseShiftsIcs(text) : parseShiftsText(text));
+
+  /** Turnos pegados a mano. Acepta líneas como «2027-01-11 ML», «11/01/2027 ML»
+   *  o el formato compacto «270111ML». Devuelve los turnos y el rango cubierto. */
+  function parseShiftsText(text) {
+    const shifts = [];
+    const unknown = new Set();
+    const seen = new Map();
+    const push = (iso, code) => {
+      code = code.toUpperCase();
+      if (!SHIFT_TYPES[code]) { unknown.add(code); return; }
+      seen.set(iso, code);
+    };
+    const re = /(\d{4})-(\d{2})-(\d{2})\s*[:;,\s]\s*([A-Za-z]{2})|(\d{1,2})\/(\d{1,2})\/(\d{4})\s*[:;,\s]\s*([A-Za-z]{2})|\b(\d{2})(\d{2})(\d{2})([A-Za-z]{2})\b/g;
+    let m;
+    while ((m = re.exec(text))) {
+      if (m[1]) push(`${m[1]}-${m[2]}-${m[3]}`, m[4]);
+      else if (m[5]) push(`${m[7]}-${pad(+m[6])}-${pad(+m[5])}`, m[8]);
+      else push(`20${m[9]}-${m[10]}-${m[11]}`, m[12]);
     }
+    for (const [date, code] of [...seen.entries()].sort()) shifts.push({ date, code });
+    const dates = shifts.map((s) => s.date);
+    return { shifts, unknown: [...unknown], undated: 0, firstDate: dates[0] || null, lastDate: dates[dates.length - 1] || null };
+  }
+
+  const horizonDays = () => Math.max(7, Number(CFG.TURNOS?.DIAS_A_FUTURO ?? 56));
+
+  /** Turnos que ya están en tu calendario (sincronizados por la app o con título de turno). */
+  async function shiftsFromCalendar(from, to) {
+    const events = await listEvents(parseDate(from), addDays(parseDate(to), 1));
+    const byDate = new Map();
+    for (const g of events) {
+      if (!g.start?.dateTime) continue;
+      let code = g.extendedProperties?.private?.turnoCode;
+      if (!code && isWorkShift(g)) {
+        const t = (g.summary || '').toLowerCase();
+        const letter = /mañana/.test(t) ? 'M' : /tarde/.test(t) ? 'T' : /noche/.test(t) ? 'N' : null;
+        const place = /laracha/.test(t) || /laracha/i.test(g.location || '') ? 'L' : 'A';
+        if (letter) code = letter + place;
+      }
+      if (!code || !SHIFT_TYPES[code]) continue;
+      byDate.set(g.extendedProperties?.private?.turnoDate || fmtDate(new Date(g.start.dateTime)), code);
+    }
+    const shifts = [...byDate.entries()].sort().map(([date, code]) => ({ date, code }));
+    return { shifts, lastDate: shifts.length ? shifts[shifts.length - 1].date : null };
   }
 
   function shiftEventBody(s, tz) {
@@ -1185,12 +1206,14 @@
     });
   }
 
-  async function buildShiftPlan() {
+  async function buildShiftPlan(parsed) {
     const T = CFG.TURNOS;
-    const parsed = await fetchShiftsCsv();
-    const fromDate = T.SOLO_DESDE_HOY === false ? null : fmtDate(new Date());
-    const wanted = parsed.shifts.filter((s) => !fromDate || s.date >= fromDate);
-    const existing = await listSyncedShiftEvents(fromDate);
+    if (!parsed.shifts.length) throw new Error('No encuentro turnos en el archivo. Descarga el .ics desde el cuadrante con «Luis Martinez» elegido.');
+    const fromDate = fmtDate(new Date());
+    const toDate = parsed.lastDate;
+    const wanted = parsed.shifts.filter((s) => s.date >= fromDate && s.date <= toDate);
+    // Solo se comparan los días que cubre el archivo: lo de más allá no se toca.
+    const existing = (await listSyncedShiftEvents(fromDate)).filter((e) => e.extendedProperties.private.turnoDate <= toDate);
 
     const byDate = new Map();
     for (const e of existing) {
@@ -1200,7 +1223,7 @@
     }
 
     const tz = T.ZONA_HORARIA || 'Europe/Madrid';
-    const plan = { create: [], update: [], remove: [], same: 0, wanted, fromDate, ...parsed };
+    const plan = { create: [], update: [], remove: [], same: 0, wanted, fromDate, toDate, ...parsed };
     for (const s of wanted) {
       const [first, ...dups] = byDate.get(s.date) || [];
       byDate.delete(s.date);
@@ -1223,10 +1246,10 @@
     }).join('');
     els.shiftsBody.innerHTML = `
       <p>Operador: <strong>${esc(CFG.TURNOS.OPERADOR)}</strong><br>Calendario: <strong>${esc(calName)}</strong></p>
-      <p class="muted">${plan.fromDate ? 'Turnos de hoy en adelante' : 'Todos los turnos'} en el cuadrante: <strong>${plan.wanted.length}</strong></p>
+      <p class="muted">Turnos del ${esc(fmtHuman(plan.fromDate))} al ${esc(fmtHuman(plan.toDate))}: <strong>${plan.wanted.length}</strong></p>
       <ul class="plan-list">
         <li><span>Nuevos</span><strong>${plan.create.length}</strong></li>
-        <li><span>Cambiados en el cuadrante</span><strong>${plan.update.length}</strong></li>
+        <li><span>Cambiados</span><strong>${plan.update.length}</strong></li>
         <li><span>Ya no están en el cuadrante (se borran)</span><strong>${plan.remove.length}</strong></li>
         <li><span>Sin cambios</span><strong>${plan.same}</strong></li>
       </ul>
@@ -1278,23 +1301,51 @@
     return { total, failed };
   }
 
+  function renderShiftImport(errorMsg = '') {
+    const page = CFG.TURNOS?.PAGINA || '';
+    els.shiftsBody.innerHTML = `
+      <ol class="import-steps">
+        <li>Abre el <a href="${esc(page)}" target="_blank" rel="noopener">cuadrante de turnos</a>, elige <strong>${esc(CFG.TURNOS.OPERADOR)}</strong> y pulsa <strong>«Descargar .ics»</strong>.</li>
+        <li>Elige aquí ese archivo:</li>
+      </ol>
+      <label class="file-drop">
+        <input type="file" id="shifts-file" accept=".ics,text/calendar,.txt">
+        <span>📂 Elegir archivo <em>turnos_….ics</em></span>
+      </label>
+      <details class="paste-box">
+        <summary>…o pega los turnos como texto</summary>
+        <textarea id="shifts-text" rows="5" placeholder="2027-01-11 ML&#10;2027-01-12 ML&#10;…"></textarea>
+        <button type="button" class="btn btn-ghost" id="shifts-text-go">Leer turnos</button>
+      </details>
+      ${errorMsg ? `<p class="note error-note">${esc(errorMsg)}</p>` : ''}
+      <p class="muted small">Solo se importan los turnos de hoy en adelante. La app solo lee el archivo que elijas.</p>`;
+    const go = (text) => {
+      els.shiftsBody.innerHTML = '<p class="muted">Comparando con tu calendario…</p>';
+      (async () => {
+        try {
+          await ensureToken(false);
+          shiftPlan = await buildShiftPlan(parseShiftsInput(text));
+          renderShiftPlan(shiftPlan);
+        } catch (err) {
+          console.error(err);
+          renderShiftImport(err instanceof AuthError ? 'Sesión caducada: pulsa «Reconectar» y vuelve a intentarlo.' : err.message);
+        }
+      })();
+    };
+    $('#shifts-file').addEventListener('change', async (e) => {
+      const f = e.target.files?.[0];
+      if (f) go(await f.text());
+    });
+    $('#shifts-text-go').addEventListener('click', () => go($('#shifts-text').value));
+  }
+
   els.shiftsBtn.addEventListener('click', () => {
-    const tokenReady = ensureToken(true); // dentro del clic: evita bloqueo del pop-up
+    ensureToken(true).catch(() => {}); // dentro del clic: evita bloqueo del pop-up
     shiftPlan = null;
-    els.shiftsBody.innerHTML = '<p class="muted">Leyendo la planificación y tu calendario…</p>';
     els.shiftsConfirm.disabled = true;
     els.shiftsConfirm.textContent = 'Sincronizar';
+    renderShiftImport();
     els.shiftsDialog.showModal();
-    (async () => {
-      try {
-        await tokenReady;
-        shiftPlan = await buildShiftPlan();
-        renderShiftPlan(shiftPlan);
-      } catch (err) {
-        console.error(err);
-        els.shiftsBody.innerHTML = `<p class="note error-note">${esc(err instanceof AuthError ? 'Sesión caducada: pulsa «Reconectar» y vuelve a intentarlo.' : err.message)}</p>`;
-      }
-    })();
   });
 
   els.shiftsConfirm.addEventListener('click', () => {
@@ -1335,11 +1386,14 @@
     study: { title: '📚 Formación', colorId: '10', label: 'Formación' },
     meditate: { title: '🧘 Meditación', colorId: '2', label: 'Meditación' },
     read: { title: '📖 Lectura', colorId: '4', label: 'Lectura' },
+    walk: { title: '☀️ Paseo con luz natural', colorId: '5', label: 'Paseo' },
+    rest: { title: '🌿 Día de descanso (sin formación)', colorId: '2', label: 'Descanso' },
   };
   const routineKind = (g) => g?.extendedProperties?.private?.rutinaKind || null;
   const hm = (h, m = 0) => h * 60 + m;
   const fmtHM = (mins) => `${pad(Math.floor((((mins % 1440) + 1440) % 1440) / 60))}:${pad(((mins % 60) + 60) % 60)}`;
   const fmtHours = (mins) => `${(Math.round(mins / 6) / 10).toString().replace('.', ',')} h`;
+  const parseHM = (s, def) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || '')); return m ? hm(+m[1], +m[2]) : def; };
   let routinePlan = null;
 
   /** Tipo de cada día: M (mañana), T (tarde), N1 (primera noche), Nc (noche
@@ -1356,29 +1410,39 @@
     const days = [];
     for (let d = parseDate(from); fmtDate(d) <= to; d = addDays(d, 1)) {
       const iso = fmtDate(d);
-      days.push({ date: iso, kind: kindOf(iso), next: kindOf(fmtDate(addDays(d, 1))), code: code.get(iso) || null });
+      days.push({
+        date: iso,
+        kind: kindOf(iso),
+        prev: kindOf(fmtDate(addDays(d, -1))),
+        next: kindOf(fmtDate(addDays(d, 1))),
+        next2: kindOf(fmtDate(addDays(d, 2))),
+        code: code.get(iso) || null,
+      });
     }
     return days;
   }
 
-  /** Elige los días de entreno de cada semana (lunes a domingo). */
+  const mondayOf = (iso) => { const dt = parseDate(iso); return fmtDate(addDays(dt, -((dt.getDay() + 6) % 7))); };
+
+  /** Días de entreno por semana: primero libres, luego tardes libres tras turno de
+   *  mañana y, solo si no hay otra opción, mañanas de turno de tarde. Nunca en
+   *  noches ni en el día de recuperación, y sin días seguidos si se puede. */
   function pickTrainingDays(days, perWeek) {
-    const score = { L: 3, T: 2, M: 1 };
+    const score = { L: 3, M: 2, T: 1 };
     const weeks = new Map();
     for (const d of days) {
-      const dt = parseDate(d.date);
-      const monday = fmtDate(addDays(dt, -((dt.getDay() + 6) % 7)));
-      if (!weeks.has(monday)) weeks.set(monday, []);
-      weeks.get(monday).push(d);
+      const mon = mondayOf(d.date);
+      if (!weeks.has(mon)) weeks.set(mon, []);
+      weeks.get(mon).push(d);
     }
     const chosen = new Set();
     const has = (iso, delta) => chosen.has(fmtDate(addDays(parseDate(iso), delta)));
     const neighbours = (iso) => (has(iso, -1) ? 1 : 0) + (has(iso, 1) ? 1 : 0);
     const makesTriple = (iso) => (has(iso, -1) && has(iso, 1)) || (has(iso, -1) && has(iso, -2)) || (has(iso, 1) && has(iso, 2));
     for (const list of weeks.values()) {
-      const cands = list.filter((d) => score[d.kind]).sort((a, b) => score[b.kind] - score[a.kind] || a.date.localeCompare(b.date));
+      const cands = list.filter((d) => score[d.kind])
+        .sort((a, b) => score[b.kind] - score[a.kind] || a.date.localeCompare(b.date));
       let n = 0;
-      // 1º sin días seguidos (también respecto a la semana anterior); 2º, si no llega, se permite un día seguido pero nunca tres.
       for (const relax of [false, true]) {
         for (const d of cands) {
           if (n >= perWeek) break;
@@ -1393,62 +1457,114 @@
     return chosen;
   }
 
-  /** Bloques de un día en minutos desde las 00:00 de ese día (pueden pasar de 1440). */
-  function routineBlocks(day, train, cfg) {
+  /** Un día de descanso por semana (sin formación): un libre sin entreno,
+   *  preferiblemente domingo o sábado; si no hay, el día de recuperación. */
+  function pickRestDays(days, trainDays) {
+    const rest = new Set();
+    const weeks = new Map();
+    for (const d of days) {
+      const mon = mondayOf(d.date);
+      if (!weeks.has(mon)) weeks.set(mon, []);
+      weeks.get(mon).push(d);
+    }
+    const pref = (iso) => ({ 0: 0, 6: 1 }[parseDate(iso).getDay()] ?? 2);
+    for (const list of weeks.values()) {
+      const free = list.filter((d) => d.kind === 'L' && !trainDays.has(d.date))
+        .sort((a, b) => pref(a.date) - pref(b.date) || a.date.localeCompare(b.date));
+      // Si no hay libre sin entreno: el día de recuperación o, en último caso, un libre con entreno (sin formación).
+      const pick = free[0] || list.find((d) => d.kind === 'P') || list.find((d) => d.kind === 'L');
+      if (pick) rest.add(pick.date);
+    }
+    return rest;
+  }
+
+  /** Hora de despertar (minutos) según el tipo de día. */
+  function wakeTime(day, train, cfg) {
     const c = cfg.commute;
-    const sleepMin = cfg.sleepMin;
-    const wakeOf = (k) => ({ M: hm(7) - c - 60, T: hm(7, 45), L: hm(7, 45), N1: hm(7, 45), Nc: hm(7) + c + 30 + sleepMin, P: hm(7) + c + 30 + 360 }[k]);
+    switch (day.kind) {
+      case 'M': return hm(7) - c - 60;                      // 05:15 con 45 min de trayecto
+      case 'T': return train ? hm(7, 30) : hm(8);
+      case 'N1': return hm(8, 30);                          // sin despertador antes de la primera noche
+      case 'Nc': return hm(7) + c + 30 + cfg.sleepMin;      // 08:15 → 15:15
+      case 'P': return hm(7) + c + 30 + 300;                // 08:15 → 13:15 (sueño corto de recuperación)
+      default: {                                            // L: adelanto gradual antes de un bloque de mañanas
+        let w = hm(8);
+        if (day.next === 'M') w = hm(6, 15);
+        else if (day.next === 'L' && day.next2 === 'M') w = hm(7);
+        // Tras un turno de tarde te acuestas a las 00:15: no madrugar más de lo que permite dormir 7,5 h.
+        if (day.prev === 'T') w = Math.max(w, hm(23) + c + 30 + cfg.sleepTarget - 1440);
+        return w;
+      }
+    }
+  }
+
+  /** Bloques de un día en minutos desde las 00:00 de ese día (pueden pasar de 1440). */
+  function routineBlocks(day, ctx) {
+    const { train, rest, cfg } = ctx;
+    const c = cfg.commute;
     const b = [];
     const add = (kind, start, end) => b.push({ kind, start, end });
-    const wake = wakeOf(day.kind);
+    const study = (start, end) => { if (!rest) add('study', start, end); };
+    const wake = ctx.wake;
     let defaultBed = null;
     let lastEnd = 0;
 
+    if (rest) b.push({ kind: 'rest', allDay: true, start: 0, end: 1440 });
+
     switch (day.kind) {
       case 'M': {
-        const home = hm(15) + c;
+        const home = hm(15) + c;                              // 15:45
         add('meditate', wake, wake + 15);
-        if (train) { add('study', home + 45, home + 165); add('train', home + 175, home + 355); defaultBed = home + 390; lastEnd = home + 355; }
-        else { add('study', home + 45, home + 225); defaultBed = hm(21, 45); lastEnd = home + 225; }
+        if (train) {
+          const t0 = Math.max(home + 30, cfg.trainAfterMorning); // 16:30, cerca de casa
+          add('train', t0, t0 + 180);
+          study(t0 + 210, t0 + 270);                          // 20:00–21:00
+          lastEnd = t0 + 270;
+        } else {
+          study(home + 60, home + 240);                       // 16:45–19:45
+          lastEnd = home + 240;
+        }
+        defaultBed = hm(21, 45);
         break;
       }
       case 'T': {
         add('meditate', wake, wake + 15);
-        if (train) { add('train', hm(8, 15), hm(11, 15)); add('study', hm(11, 30), hm(13, 30)); }
-        else add('study', hm(8, 30), hm(12, 30));
-        lastEnd = hm(23) + c;
+        if (train) { study(hm(8), hm(9, 30)); add('train', hm(9, 45), hm(12, 45)); }
+        else study(hm(9), hm(12, 30));
+        lastEnd = hm(23) + c;                                 // en casa a las 23:45
         defaultBed = lastEnd + 30;
         break;
       }
       case 'L': {
         add('meditate', wake, wake + 15);
-        if (train) { add('train', hm(9, 30), hm(12, 30)); add('study', hm(16), hm(19, 30)); lastEnd = hm(19, 30); }
-        else { add('study', hm(9, 30), hm(13, 30)); lastEnd = hm(13, 30); }
+        if (train) { add('train', hm(10), hm(13)); study(hm(16), hm(19, 30)); lastEnd = rest ? hm(13) : hm(19, 30); }
+        else { study(Math.max(hm(9), wake + 60), hm(13)); lastEnd = rest ? wake + 15 : hm(13); }
         defaultBed = hm(23, 30);
         break;
       }
       case 'N1': {
         add('meditate', wake, wake + 15);
-        add('study', hm(9, 30), hm(12, 30));
-        add('nap', hm(15, 30), hm(18, 30));
-        add('read', hm(20), hm(20, 30));
+        study(hm(10), hm(13));
+        add('nap', hm(15, 30), hm(17, 30));                   // siesta de 2 h antes de la primera noche
+        add('read', hm(20, 30), hm(21));
         break;
       }
       case 'Nc': {
-        const sleepStart = hm(7) + c + 30;
+        const sleepStart = hm(7) + c + 30;                    // 08:15
         add('sleep', sleepStart, wake);
         add('meditate', wake, wake + 15);
-        add('study', wake + 60, wake + 240);
+        study(hm(16), hm(18, 30));
         add('read', hm(20), hm(20, 30));
         break;
       }
       case 'P': {
         const sleepStart = hm(7) + c + 30;
-        add('sleep', sleepStart, wake);
+        add('sleep', sleepStart, wake);                       // 5 h y a la cama pronto por la noche
         add('meditate', wake, wake + 15);
-        add('study', hm(16), hm(18));
-        defaultBed = hm(23);
-        lastEnd = hm(18);
+        add('walk', hm(14), hm(15));                          // luz natural para reajustar el reloj
+        study(hm(16), hm(18, 30));
+        defaultBed = hm(22, 30);
+        lastEnd = rest ? hm(15) : hm(18, 30);
         break;
       }
     }
@@ -1457,15 +1573,15 @@
     if (defaultBed !== null) {
       // Hora de acostarse: la habitual, o antes si al día siguiente madrugas,
       // pero nunca antes de terminar lo del día + la lectura.
-      const readLen = day.kind === 'M' && train ? 15 : day.kind === 'T' || day.kind === 'M' ? 20 : 30;
-      const nextWake = day.next === 'Nc' || day.next === 'P' ? null : wakeOf(day.next);
+      const readLen = day.kind === 'T' || day.kind === 'M' ? 20 : 30;
+      const nextWake = ctx.wakeNext;
       let bed = defaultBed;
       if (nextWake != null) bed = Math.min(defaultBed, 1440 + nextWake - cfg.sleepTarget);
       bed = Math.max(bed, lastEnd + readLen + 10);
       const readEnd = bed - 5;
       add('read', readEnd - readLen, readEnd);
       const wakeNext = nextWake != null ? 1440 + nextWake : bed + cfg.sleepTarget;
-      if (wakeNext - bed < sleepMin) warning = `${fmtHuman(day.date)}: solo ${fmtHours(wakeNext - bed)} de sueño por el cambio de turno`;
+      if (wakeNext - bed < cfg.sleepMin) warning = `${fmtHuman(day.date)}: solo ${fmtHours(wakeNext - bed)} de sueño por el cambio de turno`;
       add('sleep', bed, wakeNext);
     }
     return { blocks: b, warning };
@@ -1477,17 +1593,21 @@
       const d = addDays(parseDate(date), Math.floor(mins / 1440));
       return `${fmtDate(d)}T${fmtHM(mins)}:00`;
     };
-    const body = {
+    const start = blk.allDay ? { date } : { dateTime: toLocal(blk.start), timeZone: tz };
+    const end = blk.allDay ? { date: fmtDate(addDays(parseDate(date), 1)) } : { dateTime: toLocal(blk.end), timeZone: tz };
+    const sig = `${start.date || start.dateTime}|${end.date || end.dateTime}|${k.title}`;
+    return {
       summary: k.title,
-      description: 'Bloque de tu rutina, creado automáticamente según tus turnos. Si lo cambias a mano, la próxima vez que pulses «Rutina» puede recolocarse.',
+      description: blk.kind === 'rest'
+        ? 'Día de descanso de tu rutina: sin formación. Recarga energía.'
+        : 'Bloque de tu rutina, creado automáticamente según tus turnos. Si lo mueves o lo cambias a mano, la app lo respetará la próxima vez que pulses «Rutina».',
       colorId: k.colorId,
-      start: { dateTime: toLocal(blk.start), timeZone: tz },
-      end: { dateTime: toLocal(blk.end), timeZone: tz },
-      transparency: blk.kind === 'sleep' || blk.kind === 'nap' ? 'transparent' : 'opaque',
+      start,
+      end,
+      transparency: ['sleep', 'nap', 'rest'].includes(blk.kind) ? 'transparent' : 'opaque',
       reminders: blk.kind === 'train' ? { useDefault: false, overrides: [{ method: 'popup', minutes: 30 }] } : { useDefault: false, overrides: [] },
-      extendedProperties: { private: { [ROUTINE_TAG]: '1', rutinaKey: `${date}|${blk.kind}|${idx}`, rutinaKind: blk.kind, rutinaDate: date } },
+      extendedProperties: { private: { [ROUTINE_TAG]: '1', rutinaKey: `${date}|${blk.kind}|${idx}`, rutinaKind: blk.kind, rutinaDate: date, rutinaSig: sig } },
     };
-    return body;
   }
 
   async function listRoutineEvents(fromDate) {
@@ -1503,6 +1623,21 @@
     return items.filter((e) => e.status !== 'cancelled' && (e.extendedProperties?.private?.rutinaDate || '') >= fromDate);
   }
 
+  const evStart = (e) => e.start?.dateTime || e.start?.date || '';
+  const evEnd = (e) => e.end?.dateTime || e.end?.date || '';
+  const sameMoment = (a, b) => (a.includes('T') || b.includes('T') ? new Date(a).getTime() === new Date(b).getTime() : a === b);
+
+  /** ¿Has cambiado a mano este bloque? (hora, duración o título distintos de lo que creó la app) */
+  function isManuallyEdited(e) {
+    const sig = e.extendedProperties?.private?.rutinaSig;
+    if (sig) {
+      const [s, en, title] = sig.split('|');
+      return !(sameMoment(evStart(e), s) && sameMoment(evEnd(e), en) && e.summary === title);
+    }
+    // Bloques antiguos sin firma: se consideran editados si se modificaron después de crearse.
+    return new Date(e.updated) - new Date(e.created) > 120_000;
+  }
+
   async function buildRoutinePlan() {
     const R = CFG.RUTINA || {};
     const cfg = {
@@ -1510,53 +1645,77 @@
       sleepTarget: Math.round(Number(R.SUENO_HORAS ?? 7.5) * 60),
       sleepMin: Math.round(Number(R.SUENO_MINIMO_HORAS ?? 7) * 60),
       perWeek: Number(R.ENTRENOS_SEMANA ?? 3),
+      restDay: R.DIA_DESCANSO !== false,
+      trainAfterMorning: parseHM(R.ENTRENO_TRAS_MANANA, hm(16, 30)),
     };
     const tz = CFG.TURNOS?.ZONA_HORARIA || 'Europe/Madrid';
-    const parsed = await fetchShiftsCsv();
     const now = new Date();
     const from = fmtDate(now);
-    const to = parsed.lastDate;
-    if (!to || to < from) throw new Error('El cuadrante no tiene días a partir de hoy.');
+    let to = fmtDate(addDays(now, horizonDays() - 1));
+    const parsed = await shiftsFromCalendar(fmtDate(addDays(now, -1)), fmtDate(addDays(now, horizonDays() + 2)));
+    if (!parsed.shifts.length) throw new Error('No hay turnos en tu calendario de hoy en adelante. Pulsa antes «Turnos» para importarlos.');
+    // La rutina llega hasta donde llegan tus turnos (un libre sin turnos detrás no se puede planificar bien).
+    const shortBy = parsed.lastDate < to ? parsed.lastDate : null;
+    if (shortBy) to = parsed.lastDate;
 
     const days = dayKinds(parsed.shifts, from, to);
     const trainDays = pickTrainingDays(days, cfg.perWeek);
+    const restDays = cfg.restDay ? pickRestDays(days, trainDays) : new Set();
+    const nextDay = (d) => {
+      const iso = fmtDate(addDays(parseDate(d.date), 1));
+      return days.find((x) => x.date === iso) || dayKinds(parsed.shifts, iso, iso)[0];
+    };
     const wanted = [];
     const warnings = [];
     const weeks = new Map();
     for (const day of days) {
-      const { blocks, warning } = routineBlocks(day, trainDays.has(day.date), cfg);
+      const nd = nextDay(day);
+      const ctx = {
+        cfg,
+        train: trainDays.has(day.date),
+        rest: restDays.has(day.date),
+        wake: wakeTime(day, trainDays.has(day.date), cfg),
+        wakeNext: ['Nc', 'P'].includes(nd.kind) ? null : wakeTime(nd, trainDays.has(nd.date), cfg),
+      };
+      const { blocks, warning } = routineBlocks(day, ctx);
       if (warning) warnings.push(warning);
-      const dt = parseDate(day.date);
-      const monday = fmtDate(addDays(dt, -((dt.getDay() + 6) % 7)));
-      if (!weeks.has(monday)) weeks.set(monday, { monday, train: 0, study: 0, sleep: 0, nights: 0 });
-      const w = weeks.get(monday);
+      const mon = mondayOf(day.date);
+      if (!weeks.has(mon)) weeks.set(mon, { monday: mon, train: 0, study: 0, sleep: 0, nights: 0, rest: 0 });
+      const w = weeks.get(mon);
       blocks.forEach((blk, i) => {
         const body = routineEventBody(day.date, blk, i, tz);
-        if (new Date(body.end.dateTime) <= now) return; // ya pasado
+        const endAt = body.end.dateTime ? new Date(body.end.dateTime) : addDays(parseDate(day.date), 1);
+        if (endAt <= now) return; // ya pasado
         wanted.push(body);
         const len = blk.end - blk.start;
         if (blk.kind === 'train') w.train++;
         if (blk.kind === 'study') w.study += len;
-        if (blk.kind === 'sleep') { w.sleep += len; w.nights++; }
+        if (blk.kind === 'rest') w.rest++;
+        if (blk.kind === 'sleep' && blk.start >= hm(20)) { w.sleep += len; w.nights++; }
       });
     }
 
-    // Diferencias con lo que ya hay en el calendario
+    // Diferencias con lo que ya hay en el calendario (respetando lo que cambiaste a mano)
     const existing = await listRoutineEvents(from);
     const byKey = new Map();
-    const plan = { create: [], update: [], remove: [], same: 0, wanted, warnings, weeks: [...weeks.values()], from, to, cfg, conflicts: [] };
+    const plan = { create: [], update: [], remove: [], same: 0, kept: 0, wanted, warnings, weeks: [...weeks.values()], from, to, cfg, conflicts: [], shortBy };
+    const manualKeys = new Set();
     for (const e of existing) {
       const key = e.extendedProperties.private.rutinaKey;
+      if ((e.extendedProperties.private.rutinaDate || '') > to) continue; // más allá del plan: no se toca
+      if (isManuallyEdited(e)) { plan.kept++; manualKeys.add(key); continue; }
       if (byKey.has(key)) plan.remove.push(e); else byKey.set(key, e);
     }
-    const sameTime = (a, b) => new Date(a).getTime() === new Date(b).getTime();
     for (const body of wanted) {
       const key = body.extendedProperties.private.rutinaKey;
+      if (manualKeys.has(key)) continue;                      // tu versión manda
       const ex = byKey.get(key);
       byKey.delete(key);
       if (!ex) plan.create.push(body);
-      else if (!sameTime(ex.start.dateTime, body.start.dateTime) || !sameTime(ex.end.dateTime, body.end.dateTime) || ex.summary !== body.summary) plan.update.push({ id: ex.id, body });
-      else plan.same++;
+      else if (!sameMoment(evStart(ex), body.start.dateTime || body.start.date) || !sameMoment(evEnd(ex), body.end.dateTime || body.end.date)
+        || ex.summary !== body.summary || ex.extendedProperties?.private?.rutinaSig !== body.extendedProperties.private.rutinaSig) {
+        plan.update.push({ id: ex.id, body });
+      } else plan.same++;
     }
     for (const e of byKey.values()) plan.remove.push(e);
 
@@ -1566,7 +1725,7 @@
         .filter((g) => g.start?.dateTime && !g.extendedProperties?.private?.[ROUTINE_TAG] && !g.extendedProperties?.private?.[SHIFT_TAG]);
       for (const g of own) {
         const s = new Date(g.start.dateTime), e = new Date(g.end.dateTime);
-        const hit = wanted.find((w) => w.extendedProperties.private.rutinaKind !== 'sleep' && new Date(w.start.dateTime) < e && new Date(w.end.dateTime) > s);
+        const hit = wanted.find((w) => w.start.dateTime && !['sleep', 'rest'].includes(w.extendedProperties.private.rutinaKind) && new Date(w.start.dateTime) < e && new Date(w.end.dateTime) > s);
         if (hit) plan.conflicts.push(`${fmtHuman(fmtDate(s))} ${fmtClock(s)} · ${g.summary || '(Sin título)'} ↔ ${hit.summary}`);
       }
     } catch { /* aviso opcional */ }
@@ -1582,7 +1741,7 @@
       const sun = addDays(mon, 6);
       const label = `${mon.getDate()}–${sun.getDate()} ${sun.toLocaleDateString('es-ES', { month: 'short' })}`;
       const avgSleep = w.nights ? fmtHours(w.sleep / w.nights) : '—';
-      return `<tr><td>${esc(label)}</td><td>${w.train}</td><td>${fmtHours(w.study)}</td><td>${avgSleep}</td></tr>`;
+      return `<tr><td>${esc(label)}</td><td>${w.train}</td><td>${fmtHours(w.study)}</td><td>${avgSleep}</td><td>${w.rest ? '🌿' : '—'}</td></tr>`;
     }).join('');
     els.routineBody.innerHTML = `
       <p>Calendario: <strong>${esc(calName)}</strong> · del <strong>${esc(fmtHuman(plan.from))}</strong> al <strong>${esc(fmtHuman(plan.to))}</strong></p>
@@ -1592,18 +1751,22 @@
         <span class="rchip r-meditate">🧘 ${count('meditate')} meditaciones</span>
         <span class="rchip r-read">📖 ${count('read')} lecturas</span>
         <span class="rchip r-sleep">😴 ${count('sleep') + count('nap')} bloques de sueño</span>
+        <span class="rchip r-walk">☀️ ${count('walk')} paseos</span>
+        <span class="rchip r-rest">🌿 ${count('rest')} días de descanso</span>
       </div>
-      <table class="routine-table"><thead><tr><th>Semana</th><th>Entrenos</th><th>Formación</th><th>Sueño medio</th></tr></thead><tbody>${rows}</tbody></table>
+      <table class="routine-table"><thead><tr><th>Semana</th><th>Entrenos</th><th>Formación</th><th>Sueño medio</th><th>Descanso</th></tr></thead><tbody>${rows}</tbody></table>
       <ul class="plan-list">
         <li><span>Bloques nuevos</span><strong>${plan.create.length}</strong></li>
         <li><span>Bloques que se recolocan</span><strong>${plan.update.length}</strong></li>
         <li><span>Bloques que sobran (se borran)</span><strong>${plan.remove.length}</strong></li>
         <li><span>Sin cambios</span><strong>${plan.same}</strong></li>
+        ${plan.kept ? `<li><span>Bloques que cambiaste a mano (se respetan)</span><strong>${plan.kept}</strong></li>` : ''}
       </ul>
       ${plan.conflicts.length ? `<div class="note"><strong>Coinciden con eventos tuyos</strong> (no se tocan, revísalos):<br>${plan.conflicts.slice(0, 6).map(esc).join('<br>')}${plan.conflicts.length > 6 ? `<br>… y ${plan.conflicts.length - 6} más` : ''}</div>` : ''}
+      ${plan.shortBy ? `<p class="note">Tus turnos en el calendario llegan hasta el ${esc(fmtHuman(plan.shortBy))}, así que la rutina se planifica hasta ese día. Importa más turnos con «Turnos» y vuelve a pulsar «Rutina» para ampliarla.</p>` : ''}
       ${plan.warnings.length ? `<div class="note error-note">${plan.warnings.map(esc).join('<br>')}</div>` : ''}
       ${nothing ? '<p class="note">Tu rutina ya está al día: no hay nada que cambiar.</p>' : ''}
-      <p class="muted small">Trayecto: ${plan.cfg.commute} min · sueño objetivo ${fmtHours(plan.cfg.sleepTarget)} (mínimo ${fmtHours(plan.cfg.sleepMin)}) · ${plan.cfg.perWeek} entrenos por semana. Puedes cambiarlo en config.js.</p>`;
+      <p class="muted small">Trayecto: ${plan.cfg.commute} min · sueño objetivo ${fmtHours(plan.cfg.sleepTarget)} (mínimo ${fmtHours(plan.cfg.sleepMin)}) · ${plan.cfg.perWeek} entrenos por semana · entreno tras turno de mañana a las ${fmtHM(plan.cfg.trainAfterMorning)}${plan.cfg.restDay ? ' · 1 día de descanso semanal' : ''} · ${horizonDays()} días vista. Puedes cambiarlo en config.js.</p>`;
     els.routineConfirm.disabled = nothing;
     els.routineConfirm.textContent = 'Crear rutina';
   }
@@ -1658,11 +1821,11 @@
   //  ni color propio). El resto de eventos sale solo con hora y asunto: nada
   //  de descripciones, ubicaciones, enlaces de Meet ni invitados.
   const JSPDF_URL = 'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js';
-  const PDF_ROUTINE_COLORS = { sleep: '#a78bfa', nap: '#a78bfa', train: '#ef4444', study: '#10b981', meditate: '#14b8a6', read: '#ec4899' };
+  const PDF_ROUTINE_COLORS = { sleep: '#a78bfa', nap: '#a78bfa', train: '#ef4444', study: '#10b981', meditate: '#14b8a6', read: '#ec4899', walk: '#f59e0b', rest: '#84cc16' };
   const PDF_BUSY_COLOR = '#6b7280';
   // Bloques con fondo claro → texto oscuro
   const PDF_LIGHT_BLOCKS = { sleep: ['#ddd6fe', '#4c1d95'], nap: ['#ddd6fe', '#4c1d95'] };
-  const PDF_LEGEND = { work: ['Ocupado', '#6b7280'], train: ['Entreno', '#ef4444'], study: ['Formación', '#10b981'], meditate: ['Meditación', '#14b8a6'], read: ['Lectura', '#ec4899'], sleep: ['Sueño', '#a78bfa'] };
+  const PDF_LEGEND = { work: ['Ocupado', '#6b7280'], train: ['Entreno', '#ef4444'], study: ['Formación', '#10b981'], meditate: ['Meditación', '#14b8a6'], read: ['Lectura', '#ec4899'], walk: ['Paseo', '#f59e0b'], rest: ['Descanso', '#84cc16'], sleep: ['Sueño', '#a78bfa'] };
   let jspdfPromise = null;
   let pdfResult = null;
 
@@ -2430,7 +2593,7 @@
 
   async function boot() {
     buildColorOptions();
-    els.shiftsBtn.hidden = !(CFG.TURNOS && CFG.TURNOS.CSV_URL && CFG.TURNOS.OPERADOR);
+    els.shiftsBtn.hidden = !(CFG.TURNOS && CFG.TURNOS.PAGINA && CFG.TURNOS.OPERADOR);
     els.routineBtn.hidden = els.shiftsBtn.hidden || !CFG.RUTINA;
 
     if (!CFG.CLIENT_ID || CFG.CLIENT_ID.startsWith('TU_CLIENT_ID')) {

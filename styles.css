@@ -932,3 +932,31 @@ html, body { height: 100%; }
   .pdf-actions { flex-direction: column; width: 100%; }
   .pdf-actions .btn { justify-content: center; width: 100%; }
 }
+
+/* Rutina v2: paseo y día de descanso */
+.fc .fc-event.routine-walk { background: #fef3c7 !important; color: #92400e !important; }
+.fc .fc-event.routine-rest { background: linear-gradient(135deg, #d9f99d, #bef264) !important; color: #365314 !important; }
+@media (prefers-color-scheme: dark) {
+  .fc .fc-event.routine-walk { background: #451a03 !important; color: #fde68a !important; }
+  .fc .fc-event.routine-rest { background: #1a2e05 !important; color: #d9f99d !important; }
+}
+.fc .fc-list-event.routine-walk .fc-list-event-dot { border-color: #f59e0b; }
+.fc .fc-list-event.routine-rest .fc-list-event-dot { border-color: #84cc16; }
+.rchip.r-walk { background: #fef3c7; color: #92400e; }
+.rchip.r-rest { background: #ecfccb; color: #3f6212; }
+@media (prefers-color-scheme: dark) {
+  .rchip.r-walk { background: #451a03; color: #fde68a; }
+  .rchip.r-rest { background: #1a2e05; color: #d9f99d; }
+}
+.is-mobile .fc .fc-list-event.routine-rest { background: color-mix(in srgb, #84cc16 14%, var(--surface)) !important; }
+
+/* Importar turnos (.ics del cuadrante) */
+.import-steps { margin: 0 0 12px; padding-left: 20px; line-height: 1.55; }
+.import-steps a { color: var(--accent, #6366f1); font-weight: 600; }
+.file-drop { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 18px; border: 2px dashed var(--border, #d1d5db); border-radius: 14px; cursor: pointer; font-weight: 600; transition: border-color .15s, background .15s; }
+.file-drop:hover { border-color: var(--accent, #6366f1); background: color-mix(in srgb, var(--accent, #6366f1) 6%, transparent); }
+.file-drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.file-drop em { font-style: normal; opacity: .7; font-weight: 500; }
+.paste-box { margin: 12px 0; }
+.paste-box summary { cursor: pointer; color: var(--muted, #6b7280); font-size: .92em; }
+.paste-box textarea { width: 100%; margin: 8px 0; font: 13px/1.4 ui-monospace, monospace; padding: 8px; border-radius: 10px; border: 1px solid var(--border, #d1d5db); background: var(--surface, #fff); color: inherit; box-sizing: border-box; }

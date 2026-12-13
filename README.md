@@ -98,7 +98,13 @@ La primera vez Google mostrará **«Google no ha verificado esta aplicación»**
 
 ## Turnos de trabajo (botón 🗓️ Turnos)
 
-El botón lee la planificación publicada en `https://joaomgonzalezt.github.io/turnos/horarios2026.csv`, coge **únicamente la fila de «Luis Martinez»** y copia esos turnos a tu calendario.
+El cuadrante ya no publica un CSV, así que los turnos se importan con el archivo que el propio cuadrante deja descargar:
+
+1. Abre el [cuadrante de turnos](https://joaomgonzalezt.github.io/turnos/), elige **Luis Martinez** y pulsa **«Descargar .ics»**.
+2. En el calendario pulsa **🗓️ Turnos** y elige ese archivo (`turnos_LUIS-MARTINEZ.ics`).
+3. Revisa el resumen y pulsa **Sincronizar**.
+
+También puedes pegar los turnos como texto (`2027-01-11 ML`, `11/01/2027 ML` o `270111ML`).
 
 | Código | Turno | Horario | Color |
 |---|---|---|---|
@@ -106,46 +112,38 @@ El botón lee la planificación publicada en `https://joaomgonzalezt.github.io/t
 | TA / TL | 🌇 Tarde Arteixo / Laracha | 15:00 – 23:00 | Naranja |
 | NA / NL | 🌙 Noche Arteixo / Laracha | 23:00 – 07:00 (día siguiente) | Violeta |
 
-Los turnos de noche se ven solo en el día en que empiezan. En las vistas de semana y día se ven completos, hasta las 07:00 del día siguiente.
-
 Cómo funciona:
 - Antes de cambiar nada te enseña un resumen: turnos nuevos, cambiados, eliminados y sin cambios. Solo aplica los cambios si pulsas **Sincronizar**.
-- Puedes pulsarlo tantas veces como quieras: **no duplica**. Si el cuadrante cambia, corrige los turnos cambiados y borra los que ya no están.
-- Solo toca los eventos que creó él mismo, porque llevan una marca interna. Tus otros eventos no se tocan nunca.
-- Por defecto solo sincroniza **de hoy en adelante**. Los turnos pasados se quedan como estaban.
+- **No duplica.** Si el cuadrante cambia, vuelve a descargar el .ics e impórtalo: corrige los turnos cambiados y borra los que ya no están.
+- Solo compara **de hoy hasta el último día del archivo**. Los turnos pasados y los que estén más allá no se tocan.
+- Solo toca los eventos que creó él mismo (llevan una marca interna). Tus otros eventos no se tocan nunca.
 - Los turnos se crean en el calendario que tengas seleccionado arriba.
-
-Ajustes en `config.js` → `TURNOS`:
-- `OPERADOR`: el nombre tal como aparece en el cuadrante.
-- `CSV_URL`: cámbialo cuando publiquen el cuadrante de otro año, por ejemplo `horarios2027.csv`.
-- `SOLO_DESDE_HOY`: ponlo a `false` para importar también los turnos pasados.
-
-> Aviso: al final del cuadrante actual hay 3 turnos después del 31 de diciembre sin fecha en el archivo. No se importan hasta que el cuadrante tenga esas fechas.
 
 ---
 
 ## Rutina personal (botón 🧩 Rutina)
 
-Organiza cada día según el turno que tengas, a partir del mismo cuadrante que usa el botón Turnos:
+Organiza las próximas **8 semanas** (renovables: pulsa **Rutina** cuando quieras ampliarlas) según los turnos que ya tienes en el calendario. Si los turnos llegan menos lejos, la rutina llega hasta donde lleguen.
 
-| Día | Despertar | Meditación | Entreno (3 h) | Formación | Lectura | Sueño |
-|---|---|---|---|---|---|---|
-| ☀️ Mañana (07–15) | 05:15 | 05:15 | 18:40–21:40 | 16:30–19:30 (2 h si entrenas) | antes de dormir | desde 21:45 (22:05 si entrenas) |
-| 🌇 Tarde (15–23) | 07:45 | 07:45 | 08:15–11:15 | 08:30–12:30 (2 h si entrenas) | 23:50 | 00:15–07:45 |
-| 🌙 Primera noche | 07:45 | 07:45 | — | 09:30–12:30 | 20:00 | siesta 15:30–18:30 |
-| 🌙 Noches seguidas | 15:15 | 15:15 | — | 16:15–19:15 | 20:00 | 08:15–15:15 |
-| Libre tras noches | 14:15 | 14:15 | — | 16:00–18:00 | antes de dormir | 08:15–14:15 y desde 23:00 |
-| Libre | 07:45 | 07:45 | 09:30–12:30 | 09:30–13:30 (16:00–19:30 si entrenas) | antes de dormir | desde 23:30 |
+| Día | Despertar | Entreno (3 h) | Formación | Lectura | Sueño |
+|---|---|---|---|---|---|
+| ☀️ Mañana (07–15) | 05:15 | 16:30–19:30 | 16:45–19:45 · si entrenas, 20:00–21:00 | antes de dormir | desde 21:45 |
+| 🌇 Tarde (15–23) | 08:00 (07:30 si entrenas) | 09:45–12:45 | 09:00–12:30 · si entrenas, 08:00–09:30 | 23:50 | 00:15 |
+| 🌙 Primera noche | 08:30, sin despertador | — | 10:00–13:00 | 20:30 | siesta 15:30–17:30 |
+| 🌙 Noches seguidas | 15:15 | — | 16:00–18:30 | 20:00 | 08:15–15:15 |
+| Libre tras noches | 13:15 | — | 16:00–18:30 | antes de dormir | 08:15–13:15 y desde 22:30 · ☀️ paseo 14:00–15:00 |
+| Libre | 08:00 (07:00 y 06:15 antes de mañanas) | 10:00–13:00 | 09:00–13:00 · si entrenas, 16:00–19:30 | antes de dormir | desde 23:30 (antes si madrugas) |
 
-- **Trayecto** de 45 minutos de ida y vuelta, ya descontado.
-- **Sueño**: 7,5 h de objetivo y nunca menos de 7 h por la noche. Si al día siguiente madrugas, te acuestas antes.
-- **Entrenos**: 3 por semana, elegidos solos. Primero días libres, luego mañanas de turno de tarde y luego tardes de turno de mañana. Nunca en días de noche ni el día de recuperación, y sin días seguidos salvo que no haya otra opción (nunca tres seguidos).
+- La **meditación** (15 min) va siempre justo al despertar.
+- **Sueño**: 7,5 h de objetivo y nunca menos de 7 h por la noche. Antes de un bloque de mañanas te levantas un poco antes cada día, para que el cambio no sea brusco.
+- **Entrenos**: 3 por semana, elegidos solos. Primero días libres, luego tardes de turno de mañana y luego mañanas de turno de tarde. Nunca en días de noche ni en el día de recuperación. Las semanas de noches solo dejan sitio para 2.
+- **🌿 Día de descanso**: uno por semana sin formación, a ser posible domingo o sábado.
+- **Respeta tus cambios**: si mueves o cambias a mano un bloque de la rutina, al volver a pulsar **Rutina** se queda como lo dejaste.
 - Antes de crear nada te enseña un resumen por semana y te avisa si algún bloque coincide con eventos tuyos (esos no se tocan).
-- **Sin duplicados**: si cambia el cuadrante, pulsa primero **Turnos** y luego **Rutina**, y los bloques se recolocan solos.
-- En la vista de **mes** solo se ven turnos, entrenos y formación. El sueño, la meditación y la lectura aparecen en las vistas de semana, día y agenda.
-- Los avisos del móvil solo están activados para los entrenos (30 min antes). El resto de bloques no te notifica.
+- En la vista de **mes** solo se ven turnos, entrenos, formación y descanso. El sueño, la meditación, el paseo y la lectura aparecen en las vistas de semana, día y agenda.
+- Los avisos del móvil solo están activados para los entrenos (30 min antes).
 
-Ajustes en `config.js` → `RUTINA`: minutos de trayecto, horas de sueño y entrenos por semana.
+Ajustes en `config.js`: `TURNOS.DIAS_A_FUTURO` (días por delante) y en `RUTINA` el trayecto, las horas de sueño, los entrenos por semana, la hora del entreno tras el turno de mañana y el día de descanso.
 
 ---
 

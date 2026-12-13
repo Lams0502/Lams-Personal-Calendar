@@ -16,15 +16,13 @@ window.APP_CONFIG = {
   // cambios hechos desde el móvil u otros dispositivos.
   REFRESH_SECONDS: 60,
 
-  // Sincronización de turnos de trabajo (botón «Turnos» de la cabecera).
-  // Lee la planificación publicada y copia SOLO los turnos del operador
+  // Sincronización de turnos de trabajo (botón «Turnos»).
+  // Lee el cuadrante de operaciones y copia SOLO los turnos del operador
   // indicado a tu calendario. Bórralo entero si no lo quieres usar.
   TURNOS: {
-    CSV_URL: "https://joaomgonzalezt.github.io/turnos/horarios2026.csv",
+    PAGINA: "https://joaomgonzalezt.github.io/turnos/",  // página del cuadrante
     OPERADOR: "Luis Martinez",
-    // true = solo turnos de hoy en adelante; false = también los pasados.
-    SOLO_DESDE_HOY: true,
-    // Zona horaria de los horarios del cuadrante.
+    DIAS_A_FUTURO: 56,          // cuántos días por delante se sincronizan (turnos y rutina)
     ZONA_HORARIA: "Europe/Madrid",
   },
 
@@ -34,5 +32,7 @@ window.APP_CONFIG = {
     SUENO_HORAS: 7.5,           // sueño objetivo por noche
     SUENO_MINIMO_HORAS: 7,      // avisa si alguna noche queda por debajo
     ENTRENOS_SEMANA: 3,         // entrenos de 3 h por semana (días elegidos solos)
+    ENTRENO_TRAS_MANANA: "16:30", // hora del entreno los días de turno de mañana
+    DIA_DESCANSO: true,         // un día a la semana sin formación
   },
 };
