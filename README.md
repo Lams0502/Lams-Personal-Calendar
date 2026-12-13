@@ -139,7 +139,7 @@ Organiza las próximas **8 semanas** (renovables: pulsa **Rutina** cuando quiera
 - La **meditación** (15 min) va siempre justo al despertar.
 - **Sueño**: nunca menos de 7,5 h (salvo el sueño corto de recuperación tras las noches, que se completa con 9,5 h esa misma noche).
 - **Tras el entreno**: 1 h libre antes de lo siguiente, para volver a casa y aparcar. Antes de un bloque de mañanas te levantas un poco antes cada día, para que el cambio no sea brusco.
-- **Entrenos**: 3 por semana, elegidos solos. Primero días libres, luego tardes de turno de mañana y luego mañanas de turno de tarde. Nunca en días de noche ni en el día de recuperación. Las semanas de noches solo dejan sitio para 2.
+- **Entrenos**: 3 por semana, siempre (cuentan los ya hechos esa semana). Primero días libres, luego tardes de turno de mañana y luego mañanas de turno de tarde, sin pisar tus clases. Si en una semana de noches no hay sitio, entrenas la mañana antes de la primera noche (10:00–13:00, antes de la siesta) o el día de recuperación (14:00–17:00, en lugar del paseo); en último caso, entre dos noches (16:15–19:15). La formación se adapta a los huecos que queden.
 - **🌿 Día de descanso**: uno por semana sin formación, a ser posible domingo o sábado.
 - **Respeta tus cambios**: si mueves o cambias a mano un bloque de la rutina, al volver a pulsar **Rutina** se queda como lo dejaste.
 - Antes de crear nada te enseña un resumen por semana y te avisa si algún bloque coincide con eventos tuyos (esos no se tocan).

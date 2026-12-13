@@ -1432,34 +1432,50 @@
   /** Días de entreno por semana: primero libres, luego tardes libres tras turno de
    *  mañana y, solo si no hay otra opción, mañanas de turno de tarde. Nunca en
    *  noches ni en el día de recuperación, y sin días seguidos si se puede. */
-  function pickTrainingDays(days, perWeek, clashes = () => false) {
-    const score = { L: 3, M: 2, T: 1 };
+  function pickTrainingDays(days, perWeek, clashes = () => false, done = new Set()) {
+    // Preferencia: libre > tarde tras turno de mañana > mañana de turno de tarde.
+    // Si con eso no llegan a 3 en la semana: mañana antes de la primera noche,
+    // día de recuperación tras las noches y, en último caso, entre noches.
+    const score = { L: 6, M: 5, T: 4, N1: 3, P: 2, Nc: 1 };
     const weeks = new Map();
     for (const d of days) {
       const mon = mondayOf(d.date);
       if (!weeks.has(mon)) weeks.set(mon, []);
       weeks.get(mon).push(d);
     }
-    const chosen = new Set();
+    const chosen = new Set(done);              // entrenos ya hechos esta semana (antes de hoy)
     const has = (iso, delta) => chosen.has(fmtDate(addDays(parseDate(iso), delta)));
     const neighbours = (iso) => (has(iso, -1) ? 1 : 0) + (has(iso, 1) ? 1 : 0);
     const makesTriple = (iso) => (has(iso, -1) && has(iso, 1)) || (has(iso, -1) && has(iso, -2)) || (has(iso, 1) && has(iso, 2));
     for (const list of weeks.values()) {
       // Primero los días en que el entreno no choca con tus clases/eventos
+      const mon = mondayOf(list[0].date);
+      const usual = (d) => d.kind === 'L' || d.kind === 'M' || d.kind === 'T';
       const cands = list.filter((d) => score[d.kind])
-        .sort((a, b) => clashes(a) - clashes(b) || score[b.kind] - score[a.kind] || a.date.localeCompare(b.date));
-      let n = 0;
-      for (const relax of [false, true]) {
+        .sort((a, b) => (usual(b) - usual(a)) || clashes(a) - clashes(b) || score[b.kind] - score[a.kind] || a.date.localeCompare(b.date));
+      let n = [...done].filter((iso) => mondayOf(iso) === mon).length;
+      // Pasadas cada vez menos exigentes hasta llegar a los entrenos obligatorios
+      const nearNights = (d) => d.kind === 'N1' || d.kind === 'P';
+      const passes = [
+        (d) => usual(d) && neighbours(d.date) === 0,
+        (d) => usual(d) && !makesTriple(d.date),
+        (d) => nearNights(d) && neighbours(d.date) === 0,
+        (d) => nearNights(d) && !makesTriple(d.date),
+        (d) => neighbours(d.date) === 0,
+        (d) => !makesTriple(d.date),
+        () => true,
+      ];
+      // Primero sin pisar tus clases/eventos; solo si no hay manera, aunque choque
+      for (const ok of [...passes.map((p) => (d) => !clashes(d) && p(d)), ...passes]) {
         for (const d of cands) {
           if (n >= perWeek) break;
-          if (chosen.has(d.date)) continue;
-          if (!relax && neighbours(d.date) > 0) continue;
-          if (relax && makesTriple(d.date)) continue;
+          if (chosen.has(d.date) || !ok(d)) continue;
           chosen.add(d.date);
           n++;
         }
       }
     }
+    for (const iso of done) chosen.delete(iso);
     return chosen;
   }
 
@@ -1546,6 +1562,7 @@
       }
       case 'N1': {
         add('meditate', wake, wake + 15);
+        if (train) { const t0 = ctx.trainStart ?? hm(10); add('train', t0, t0 + 180); }
         add('nap', hm(15, 30), hm(17, 30));                   // siesta de 2 h antes de la primera noche
         add('read', hm(20, 30), hm(21));
         break;
@@ -1554,16 +1571,26 @@
         const sleepStart = hm(7) + c + 30;                    // 08:15
         add('sleep', sleepStart, wake);
         add('meditate', wake, wake + 15);
-        add('read', hm(20), hm(20, 30));
+        if (train) {                                          // solo si no hay otro día esa semana
+          const t0 = ctx.trainStart ?? hm(16, 15);
+          add('train', t0, t0 + 180);
+          add('read', t0 + 180 + cfg.afterGym, t0 + 180 + cfg.afterGym + 30);
+        } else add('read', hm(20), hm(20, 30));
         break;
       }
       case 'P': {
         const sleepStart = hm(7) + c + 30;
         add('sleep', sleepStart, wake);                       // 5 h y a la cama pronto por la noche
         add('meditate', wake, wake + 15);
-        add('walk', hm(14), hm(15));                          // luz natural para reajustar el reloj
+        if (train) {                                          // el entreno sustituye al paseo
+          const t0 = ctx.trainStart ?? hm(14);
+          add('train', t0, t0 + 180);
+          lastEnd = t0 + 180 + cfg.afterGym;
+        } else {
+          add('walk', hm(14), hm(15));                        // luz natural para reajustar el reloj
+          lastEnd = hm(15);
+        }
         defaultBed = hm(22, 30);
-        lastEnd = hm(15);
         break;
       }
     }
@@ -1711,7 +1738,7 @@
         .filter(([a, b]) => b > 0 && a < 1440 * 2);
     };
     // Hora del entreno: la habitual o, si choca con una clase/evento tuyo, otra que no choque
-    const TRAIN_OPTS = { L: [hm(10), hm(14), hm(15, 30)], M: [cfg.trainAfterMorning], T: [hm(9, 45), hm(8)] };
+    const TRAIN_OPTS = { L: [hm(10), hm(14), hm(15, 30)], M: [cfg.trainAfterMorning], T: [hm(9, 45), hm(8)], N1: [hm(10), hm(9, 15)], P: [hm(14)], Nc: [hm(16, 15)] };
     const trainStartFor = (d) => {
       const opts = TRAIN_OPTS[d.kind];
       if (!opts) return null;
@@ -1719,7 +1746,19 @@
       return opts.find((t) => !mins.some(([a, b]) => a < t + 180 + cfg.afterGym && b > t - 15)) ?? null;
     };
     const trainClash = (d) => (TRAIN_OPTS[d.kind] && trainStartFor(d) == null ? 1 : 0);
-    const trainDays = pickTrainingDays(days, cfg.perWeek, trainClash);
+    // Entrenos ya hechos esta semana antes de hoy (cuentan para los 3 obligatorios)
+    const done = new Set();
+    try {
+      const monday = mondayOf(from);
+      if (monday < from) {
+        const data = await api(calPath(), { query: { privateExtendedProperty: 'rutinaKind=train', timeMin: parseDate(monday).toISOString(), timeMax: parseDate(from).toISOString(), singleEvents: 'true', maxResults: 50 } });
+        for (const e of data.items || []) {
+          const iso = e.extendedProperties?.private?.rutinaDate || fmtDate(new Date(e.start.dateTime || e.start.date));
+          if (e.status !== 'cancelled' && iso >= monday && iso < from) done.add(iso);
+        }
+      }
+    } catch { /* sin histórico */ }
+    const trainDays = pickTrainingDays(days, cfg.perWeek, trainClash, done);
     const restDays = cfg.restDay ? pickRestDays(days, trainDays) : new Set();
     const nextDay = (d) => {
       const iso = fmtDate(addDays(parseDate(d.date), 1));
