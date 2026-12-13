@@ -125,15 +125,17 @@ Cómo funciona:
 
 Organiza las próximas **8 semanas** (renovables: pulsa **Rutina** cuando quieras ampliarlas) según los turnos que ya tienes en el calendario. Si los turnos llegan menos lejos, la rutina llega hasta donde lleguen.
 
-| Día | Despertar | Entreno (3 h) | Formación | Lectura | Sueño |
-|---|---|---|---|---|---|
-| ☀️ Mañana (07–15) | 05:15 | 16:30–19:30 | 16:45–19:45 · si entrenas, 20:30–21:15 | antes de dormir | desde 21:45 |
-| 🌇 Tarde (15–23) | 08:00 (07:45 si entrenas) | 09:45–12:45 | 09:00–12:30 · si entrenas, 08:00–09:30 | 23:50 | 00:15 |
-| 🌙 Primera noche | 08:30, sin despertador | — | 10:00–13:00 | 20:30 | siesta 15:30–17:30 |
-| 🌙 Noches seguidas | 15:45 | — | 16:15–18:45 | 20:00 | 08:15–15:45 |
-| Libre tras noches | 13:15 | — | 16:00–18:30 | antes de dormir | 08:15–13:15 y desde 22:30 · ☀️ paseo 14:00–15:00 |
-| Libre | 08:00 (07:00 y 06:15 antes de mañanas) | 10:00–13:00 | 09:00–13:00 · si entrenas, 16:00–19:30 | antes de dormir | desde 23:30 (antes si madrugas) |
+| Día | Despertar | Entreno (3 h) | Lectura | Sueño |
+|---|---|---|---|---|
+| ☀️ Mañana (07–15) | 05:15 | 16:30–19:30 | antes de dormir | desde 21:45 |
+| 🌇 Tarde (15–23) | 08:00 (07:45 si entrenas) | 09:45–12:45 (08:00 si hay clase a las 12) | 23:50 | 00:15 |
+| 🌙 Primera noche | 08:30, sin despertador | — | 20:30 | siesta 15:30–17:30 |
+| 🌙 Noches seguidas | 15:45 | — | 20:00 | 08:15–15:45 |
+| Libre tras noches | 13:15 | — | antes de dormir | 08:15–13:15 y desde 22:30 · ☀️ paseo 14:00–15:00 |
+| Libre | 08:00 (07:00 y 06:15 antes de mañanas) | 10:00–13:00 (14:00 si hay clase a las 12) | antes de dormir | desde 23:30 (antes si madrugas) |
 
+- **📚 Formación**: 5 días por semana, de 2 h como máximo (1 h como mínimo), en el hueco libre más largo de cada día. Nunca encima de tus clases, reuniones o eventos, ni el día de descanso.
+- **Clases**: son eventos normales de tu calendario. La rutina las tiene en cuenta: la formación las esquiva y el entreno cambia de hora o de día para no pisarlas cuando se puede.
 - La **meditación** (15 min) va siempre justo al despertar.
 - **Sueño**: nunca menos de 7,5 h (salvo el sueño corto de recuperación tras las noches, que se completa con 9,5 h esa misma noche).
 - **Tras el entreno**: 1 h libre antes de lo siguiente, para volver a casa y aparcar. Antes de un bloque de mañanas te levantas un poco antes cada día, para que el cambio no sea brusco.

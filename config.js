@@ -34,6 +34,9 @@ window.APP_CONFIG = {
     ENTRENOS_SEMANA: 3,         // entrenos de 3 h por semana (días elegidos solos)
     ENTRENO_TRAS_MANANA: "16:30", // hora del entreno los días de turno de mañana
     MARGEN_TRAS_ENTRENO_MIN: 60, // tiempo libre tras el entreno (volver y aparcar) antes de lo siguiente
+    FORMACION_DIAS_SEMANA: 5,   // días de formación por semana (en los huecos libres)
+    FORMACION_MAX_HORAS: 2,     // duración máxima de cada bloque
+    FORMACION_MIN_HORAS: 1,     // si el hueco libre es menor, ese día no se pone
     DIA_DESCANSO: true,         // un día a la semana sin formación
   },
 };
